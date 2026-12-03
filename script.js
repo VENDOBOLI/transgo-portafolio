@@ -14,8 +14,8 @@ document.getElementById('reservationForm').addEventListener('submit', async (e) 
     btn.disabled = true;
 
     try {
-        // 3. Enviamos los datos a tu backend en Node.js
-        const response = await fetch('http://localhost:3000/api/reservas', {
+        // 3. Enviamos los datos a tu backend en Render (Nube)
+        const response = await fetch('https://transgo-portafolio.onrender.com/api/reservas', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -33,7 +33,7 @@ document.getElementById('reservationForm').addEventListener('submit', async (e) 
 
     } catch (error) {
         console.error('Error:', error);
-        alert('Error al conectar con el servidor. Asegúrate de que el Node.js esté corriendo en http://localhost:3000.');
+        alert('Error al conectar con el servidor. Asegúrate de que el backend en Render esté activo.');
         btn.innerText = originalText;
         btn.disabled = false;
     }
