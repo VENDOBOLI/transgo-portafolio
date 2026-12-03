@@ -22,7 +22,7 @@ document.getElementById('reservationForm').addEventListener('submit', async (e) 
             },
             body: JSON.stringify(data)
         });
-
+        
         const result = await response.json();
         
         // 4. Mostramos el resultado
