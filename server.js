@@ -57,4 +57,16 @@ expressApp.listen(PORT, () => {
   console.log(`🚀 Servidor TransGO corriendo en http://localhost:${PORT}`);
   console.log(`📡 Endpoint POST: http://localhost:${PORT}/api/reservas`);
   console.log(`🗄️ Base de datos: Firebase Firestore (nube gratuita)`);
+
+  // server.js - Versión de prueba mínima
+const express = require('express');
+const app = express();
+
+app.get('/', (req, res) => {
+  res.send('¡Servidor Render activo! Conexión exitosa.');
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log('Servidor Render activo en el puerto', PORT);
 });
