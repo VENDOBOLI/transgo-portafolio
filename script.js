@@ -15,7 +15,7 @@ document.getElementById('reservationForm').addEventListener('submit', async (e) 
 
     try {
         // 3. Enviamos los datos a tu backend en Node.js
-        const response = await fetch('http://localhost:3000/api/reservas', {
+        const response = await fetch('https://transgo-portafolio.onrender.com/', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
