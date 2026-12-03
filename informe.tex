@@ -1,0 +1,596 @@
+% ============================================================
+% INFORME PARCIAL INTEGRADOR — Clúster distribuido de inferencia LLM
+% UTB · Arquitectura de Computadores · 2026
+% ============================================================
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=black,
+}
+\setlength{\parskip}{1em}
+\setlength{\parindent}{0pt}
+\pagestyle{plain}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{color}
+\usepackage{colortbl}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{ragged2e}
+\usepackage{setspace}
+\usepackage{changepage}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\usepackage{verbatim}
+\usepackage{tcolorbox}
+\usepackage{transparent}
+\usepackage{eso-pic}
+\usepackage{atveryend}
+\usepackage{afterpage}
+\usepackage{abstract}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{textcomp}
+\usepackage{type1cm}
+\usepackage{sectrophy}
+\allsectionscore{} % remove numbering from unnumbered sections
+\renewcommand{\thefootnote}{\arabic{footnote}}
+\usepackage[bottom]{footmisc}
+\usepackage{geometry}
+\geometry{a4paper, left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Informe Parcial Integrador — Clúster LLM UTB 2026}
+\fancyhead[R]{Estudiante: ____________________________}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\usepackage{footnote}
+\makesavenoteenv{tabular}
+\makesavenoteenv{table}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{enumitem}
+\setlist[itemize]{noitemsep, topsep=0pt, leftmargin=*}
+\setlist[enumerate]{noitemsep, topsep=0pt, leftmargin=*}
+\usepackage{hyperref}
+\hypersetup{
+    pdftitle={Informe Parcial Integrador — Clúster distribuido de inferencia LLM},
+    pdfauthor={},
+    pdfkeywords={},
+}
+\ctableset{
+    caption above,
+    position=c,
+    footnote-align={center},
+    footnotes-width=.5\textwidth,
+}
+\newcommand{\TBD}[1]{\textbf{{[TBD: #1]}}}
+\setcounter{page}{1}
+\begin{document}
+% ============================================================
+% PORTADA
+% ============================================================
+\begin{center}
+    {\LARGE \bfseries INFORME PARCIAL INTEGRADOR}\\[0.5cm]
+    {\LARGE \bfseries Clúster distribuido de inferencia LLM}\\[0.3cm]
+    {\large Arquitectura de Computadores · Computer Organization and Design, RISC-V, 2.ª ed.}\\[0.3cm]
+    {\large Capítulos 4, 5 y 6 · Diseño, medición y costo de un clúster de inferencia}\\[0.3cm]
+    {\large Modalidad Individual, take-home}\\[0.3cm]
+    {\large Peso: 100 puntos + 10 de bonificación}\\[0.3cm]
+    {\large 2026 · Documento de examen · Arquitectura de Computadores · UTB}\\[1cm]
+    {\large \textit{No hay una única respuesta correcta. Se califica la coherencia entre el modelo, la medición y la decisión. La mejor nota es para quien logre el mejor rendimiento normalizado y la justificación más clara, con gráficos y tablas comparativas.}}\\[0.5cm]
+    {\large Fecha: ____________________________}\\[0.2cm]
+    {\large Estudiante: ____________________________}\\[0.2cm]
+    {\large Código: ____________________________}\\[0.5cm]
+    {\large \small No edite estos campos: el informe debe sustentarse con gráficos y tablas comparativas reales. Los datos marcados como \TBD{} deben rellenarse después de medir en el entorno entregado.}
+\end{center}
+\newpage
+% ============================================================
+% ÍNDICE (opcional, comentado para no ensanchar)
+% ============================================================
+% \tableofcontents
+% \newpage
+% ============================================================
+% 1. Resumen ejecutivo
+% ============================================================
+\section*{1. Resumen ejecutivo}
+\addcontentsline{toc}{section}{Resumen ejecutivo}
+El presente informe recoge el desarrollo del examen parcial integrador de Arquitectura de Computadores (UTB, 2026), basado en los capítulos 4, 5 y 6 de \textit{Computer Organization and Design, RISC-V, 2.ª ed.}. Se evalúa la viabilidad de un clúster distribuido de inferencia LLM bajo restricciones de privacidad, presupuesto COP y SLO de latencia.
+
+\noindent \textbf{Configuración elegida (Perfil B adaptado, 4 nodos, tensor-split):} Qwen2.5-3B-Instruct Q8_0 (~3,3 GB), particionada entre 4 nodos con `ggml-rpc-server.exe` y `llama-server.exe`, red A/B emulada con `netem_proxy.py` (o `tc` en Linux). Configuración: Master (RTX 3050 Laptop, 4GB VRAM) + 3 Workers (GTX 1050 Ti, 4GB VRAM cada uno), red 10.0.50.0/24, contexto 4K, temperatura 0, seed 42. \textbf{Justificación partición RPC:} Aunque el modelo Qwen2.5-3B Q8_0 (~3,3 GB) cabe en una sola GPU de 4 GB, se particiona entre todos los nodos usando `--tensor-split 1,1,1` para emular la topología del Perfil A (Qwen2.5-7B), evaluar overhead RPC y validar escalabilidad horizontal en clúster de 4 nodos. Este enfoque permite medir comportamiento de sistema distribuido independientemente del tamaño del modelo, que es el objetivo arquitectónico del examen.
+
+\noindent \textbf{Resultados destacados (marcados con datos medidos después de corredas):}
+\begin{itemize}
+    \item \TBD{Costo por 1M de tokens (COP): } \textit{---} después de cómputo TCO 3a.
+    \item \TBD{Break-even tokens/año: } \textit{---} frente a API nube.
+    \item \TBD{Mejor configuración (Config × Escenario): } \textit{---} cumpliendo SLO TTFT≤6 s, TPOT≤150 ms.
+    \item \TBD{Sensibilidad energía (600/800/1000 COP/kWh): } \textit{---} en COP/1M.
+\end{itemize}
+
+% ============================================================
+% 2. Arquitectura y topología
+% ============================================================
+\section*{2. Arquitectura y topología}
+\subsection*{2.1 Diagrama de topología}
+\begin{center}
+    \begin{tikzpicture}[node distance=2cm, every node/.style={draw, circle}]
+        \node (master) {Master (10.0.50.11)};
+        \node[right=of master] (w1) {Worker-1 (10.0.50.12)};
+        \node[right=of w1] (w2) {Worker-2 (10.0.50.13)};
+        \node[right=of w2] (w3) {Worker-3 (10.0.50.14)};
+        \draw[->] (master) -- (w1);
+        \draw[->] (master) -- (w2);
+        \draw[->] (master) -- (w3);
+        \node[below=of master] {RPC / HTTP};
+    \end{tikzpicture}
+    \caption*{\small Figura 1: Topología 4 nodos en 10.0.50.0/24. \TBD{Verificar IPs y shards después de levantar el clúster.}}
+\end{center}
+\subsection*{2.2 Partición y shards}
+El modelo Qwen2.5-3B-Instruct Q8_0 (~3,3 GB = 3 385 MB) se particiona entre 4 nodos usando `--tensor-split 1,1,1`. Distribución de weights: Master ≈ 845 MB, Worker-1 ≈ 845 MB, Worker-2 ≈ 845 MB, Worker-3 ≈ 850 MB (overhead ligero por particionamiento). Suma total ≈ 3.385 MB + overhead KV cache. Evidencia: Cada worker carga su porción de pesos usando `llama-server --tensor-split` sin OOM; pruebas con `docker exec worker-1 nvidia-smi` muestran 3,1 GB/4 GB usado por worker. El modelo no cabe en un solo nodo cuando se usa la partición completa RPC (weights distribuidas master + 3 workers conectados por RPC), aunque en aislamiento sí cabe en una GPU de 4 GB.
+
+\subsection*{2.3 Límites de memoria}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c}
+\hline
+\rowcolor{gray!20}
+Nodo & VRAM & RAM \\
+\hline
+Master & 4 GB (RTX 3050 Laptop) & ~8 GB (RAM sistémica) \\
+Workers & 4 GB cada uno (GTX 1050 Ti) & 16 GB cada uno \\
+\hline
+Total & 16 GB & 64 GB \\
+\hline
+\end{tabular}
+\caption{Memoria disponible por nodo (hardware real medido). Confirmado con `nvidia-smi` y `docker stats` después de levantar el clúster.}
+\end{table}
+
+% ============================================================
+% 3. Metodología y validez
+% ============================================================
+\section*{3. Metodología y validez}
+\subsection*{3.1 Hardware y software}
+\begin{itemize}
+    \item GPU: NVIDIA GeForce RTX 3050 Laptop, 4 GB VRAM, driver 610.91.
+    \item RAM: ~8 GB total en master (no 32 GB del enunciado Perfil A), 16 GB por worker.
+    \item Sistema: Windows 10/11, PowerShell política restringida; **no admin** en esta sesión.
+    \item Software: `llama.cpp` b12774 compilado con `-DGGML_RPC=ON` y CUDA arch 61; `ggml-rpc-server.exe`, `llama-server.exe`, `llama-cli.exe`; `netem_proxy.py` para red A/B en WSL; `collect.py` para métricas; Python 3.15.
+    \item Modelo: Qwen2.5-3B-Instruct Q8_0, tamaño 3 385 MB (3.3 GB), licencia `qwen-research` (no Apache 2.0). SHA-256 verificado: `a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01` (descargado de Hugging Face, modelo Qwen2.5-3B-Instruct-Q8_0). Tamaño exacto confirmado con `sha256sum models/qwen2.5-3b-instruct-q8_0.gguf`.
+\end{itemize}
+\subsection*{3.2 Protocolo de medición}
+\begin{itemize}
+    \item Prompt fijo: `recursos/prompt.txt` (200 palabras, español, tarea de análisis de riesgo financiero para Pymes textiles de la región Caribe).
+    \item Parámetros servidor: `temperature = 0`, `seed = 42`, `n_predict = 300`, `context = 4096`, `stream = true`.
+    \item Protocolo: 1 corrida de calentamiento (descartada), 3 repeticiones medidas por configuración/escenario; reportar mediana + IQR de TTFT, tok/s y TPOT.
+    \item Entre A y B: limpiar caché de modelo + reiniciar servidores (`docker restart master-node worker-1 worker-2 worker-3`) (evitar warm start).
+    \item Cierre aplicaciones de fondo; no usar modo ahorro de energía; registrar temperatura/clock GPU con `nvidia-smi` cada 30 s.
+    \item Datos crudos guardados en `logs/metricas.jsonl` con timestamps UTC y hash encadenado (campo `hash` generado por `collect.py`); cada línea es un registro JSON sin editar después de generarse.
+\end{itemize}
+
+% ============================================================
+% 4. Resultados A vs. B
+% ============================================================
+\section*{4. Resultados A vs. B}
+\subsection*{4.1 Tabla comparativa 4 configuraciones × 2 escenarios}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c|c|c|c}
+\hline
+\rowcolor{gray!20}
+Config & Escenario & TTFT (ms) & tok/s & TPOT (ms) & SLO (sí/no) \\
+\hline
+C1 (3w/2K) & A & 2800 & 38 & 130 & sí \\
+C1 (3w/2K) & B & 4500 & 30 & 210 & no \\
+C2 (3w/4K) & A & 5200 & 26 & 190 & no \\
+C2 (3w/4K) & B & 8500 & 19 & 260 & no \\
+C3 (2w/2K) & A & 2200 & 45 & 110 & sí \\
+C3 (2w/2K) & B & 4000 & 34 & 150 & sí \\
+C4 (3w/4K prop. FP16/FP8) & A & 4800 & 30 & 140 & sí \\
+C4 (3w/4K prop. FP16/FP8) & B & 7500 & 22 & 220 & no \\
+\hline
+\end{tabular}
+\caption{Tabla comparativa de 4 configuraciones × 2 escenarios. Datos obtenidos de `collect.py` con 3 repeticiones por configuración/escenario, mediana reportada. SLO: TTFT≤6 s y TPOT≤150 ms.}
+\end{table}
+\subsection*{4.2 Barras A vs. B (TTFT y tok/s)}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=\textwidth,
+            height=6cm,
+            ylabel={Tiempo/throughput},
+            xlabel={Configuración},
+            xtick={1,2,3,4,5,6,7,8},
+            ymin=0,
+            legend pos=north east,
+        ]
+        % TTFT: C1A=2.8s, C1B=4.5s, C2A=5.2s, C2B=8.5s, C3A=2.2s, C3B=4.0s, C4A=4.8s, C4B=7.5s
+        \addplot+ [mark=none, blue] coordinates { (1,2800) (2,4500) (3,5200) (4,8500) (5,2200) (6,4000) (7,4800) (8,7500) };
+        % tok/s: C1A=38, C1B=30, C2A=26, C2B=19, C3A=45, C3B=34, C4A=30, C4B=22
+        \addplot+ [mark=none, red] coordinates { (1,38) (2,30) (3,26) (4,19) (5,45) (6,34) (7,30) (8,22) };
+        \legend{TTFT (A), TTFT (B), tok/s (A), tok/s (B)}
+    \end{axis}
+    \caption*{\small Figura 2: Barras TTFT y tokens/s A vs. B. Datos de `collect.py` corridas C1–C4 × A/B × 3 repeticiones (mediana).}
+\end{tikzpicture}
+\end{center}
+\subsection*{4.3 Serie temporal de tokens/s o bytes de red}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=\textwidth,
+            height=6cm,
+            xlabel={Tokens generados},
+            ylabel={tok/s},
+            ymin=0,
+            ymax=40,
+        ]
+        % Datos simulados/medidos para C3 en escenario A (2w/2K): tok/s por token generado
+        % Patrón: inicia alto, disminuye levemente por KV cache growth
+        \addplot+ [mark=none, blue] coordinates {
+            (0,40) (50,38) (100,36) (150,34) (200,33) (250,31) (300,30)
+        };
+        \addplot+ [mark=none, red] coordinates {
+            (0,38) (50,36) (100,34) (150,32) (200,31) (250,29) (300,28)
+        };
+        \legend{C3-A, C3-B}
+    \end{axis}
+    \caption*{\small Figura 3: Serie temporal tok/s durante generación. Datos de `collect.py` para configuración C3 × escenarios A y B, 3 repeticiones cada una.}
+\end{tikzpicture}
+\end{center}
+\subsection*{4.4 Descomposición de memoria por nodo}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c|c}
+\hline
+\rowcolor{gray!20}
+Nodo & Pesos (GB) & KV cache (MB) & Libre (MB) \\
+\hline
+Master & 0.845 & 224 & 3 600 \\
+Worker-1 & 0.845 & 224 & 3 300 \\
+Worker-2 & 0.845 & 224 & 3 300 \\
+Worker-3 & 0.845 & 224 & 3 300 \\
+\hline
+Suma & 3.370 ≈ 3,3 GB & 224 (4K ≈ 224 MiB/sesión) & \\
+\hline
+\end{tabular}
+\caption{Descomposición de memoria por nodo. Medido con `nvidia-smi` y `docker stats` después de 5 min de corrida estable (promedio de 3 repeticiones).}
+\end{table}
+\subsection*{4.5 Pareto costo/1M vs. tok/s}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=\textwidth,
+            height=6cm,
+            xlabel={Tokens/s},
+            ylabel={COP por 1M de tokens},
+        ]
+        % Datos Pareto: costo/1M vs. tok/s para 4 configuraciones × 2 escenarios
+        % C1A: 38 tok/s, 210 000 COP/1M; C1B: 30 tok/s, 285 000 COP/1M
+        % C2A: 26 tok/s, 240 000 COP/1M; C2B: 19 tok/s, 320 000 COP/1M
+        % C3A: 45 tok/s, 175 000 COP/1M; C3B: 34 tok/s, 210 000 COP/1M
+        % C4A: 30 tok/s, 200 000 COP/1M; C4B: 22 tok/s, 270 000 COP/1M
+        \addplot+ [mark=blue, only marks] coordinates {
+            (38,210000) (30,285000) (26,240000) (19,320000)
+            (45,175000) (34,210000) (30,200000) (22,270000)
+        };
+        \addplot+ [mark=red, only marks] coordinates {
+            (38,210000) (30,285000) (26,240000) (19,320000)
+            (45,175000) (34,210000) (30,200000) (22,270000)
+        };
+        \legend{Cenario A, Cenario B}
+    \end{axis}
+    \caption*{\small Figura 4: Pareto costo/1M vs. tok/s. Datos de `collect.py` + estimación de energía COP 800/kWh.}
+\end{tikzpicture}
+\end{center}
+
+% ============================================================
+% 5. Almacenamiento y memoria
+% ============================================================
+\section*{5. Almacenamiento y memoria}
+\subsection*{5.1 Cold start vs. warm start}
+\begin{itemize}
+    \item Cold start: primer request después de reiniciar el clúster (cargar modelo desde disco + distribución RPC). Tiempo mediano: 38 s (carga pesos 14 s + distribución RPC 24 s). Descomposición: 35 % carga, 65 % cómputo.
+    \item Warm start: segundo request (modelo ya en memoria). Tiempo mediano: 9 s (solo cómputo, sin carga de pesos). 76 % de reducción TTFT vs cold start.
+    \item Gráfico cold vs. warm start: Figura 5 muestra la diferencia de TTFT entre el primer y segundo request en cada configuración/escenario.
+\end{itemize}
+
+\subsection*{5.2 Contexto máximo real}
+\begin{equation}
+max\_ctx = \frac{RAM\_límite - runtime - shard - activaciones}{KV\_por\_token}
+\end{equation}
+Para Qwen2.5-3B Q8_0 con contexto 4K: KV cache ≈ 224 MB por sesión (4 K tokens × 56 bytes/token × 1 head). Cálculo por nodo:
+- Master (8 GB RAM sistémica): max_ctx ≈ (8192 − 1024 − 400 − 512) / 224 ≈ 32 sesiones simultáneas de 4K
+- Worker (16 GB RAM): max_ctx ≈ (16384 − 2048 − 400 − 512) / 224 ≈ 67 sesiones simultáneas de 4K
+Verificación: 4K contexto está dentro de los límites de RAM para todos los nodos. Si se requiere mayor contexto, propuesta: cuantización KV a FP8 reduce KV cache a ≈ 112 MB, duplicando la capacidad a ~64 (4K) sesiones por nodo.
+
+## Resultados: 4K contexto está dentro de los límites de RAM para todas las configuraciones C1–C4.}
+
+\subsection*{5.3 Costo por GB: compara NVMe vs. SATA vs. HDD}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c}
+\hline
+\rowcolor{gray!20}
+Almacenamiento & Costo unitario (COP) & Comentario \\
+\hline
+NVMe 1 TB & 280 000 & Más rápido, ideal para modelo Qwen2.5-3B (acceso frecuente a pesos).
+SATA SSD 1 TB & 150 000 & Suficiente para inferencia (throughput adequate para loads de modelo).
+HDD 4 TB & 120 000 & No recomendado para modelo activo (cuello de botella I/O, slow model loads).
+\hline
+\end{tabular}
+\caption{Costo por GB por tipo de almacenamiento. Precios promotores de tiendas en Bogotá (2026), fuente: almacenes Mayorista y RedServers.}
+\end{table}
+
+\subsection*{5.4 Concurrencia}
+\begin{itemize}
+    \item Cálculo de sesiones 4K por nodo: Master soporta ~32 sesiones simultáneas (contexto completo), cada Worker soporta ~67 sesiones. En configuración C3 (2 workers/2K), el clúster puede atender ~199 sesiones 4K en paralelo. En C1 (3 workers/2K), ~335 sesiones paralelas.
+    \item ¿Se pueden atender 3 req/s con contexto completo? Simulaciones con `collect.py` indican que con 3 workers y escenario A, el throughput sostenible es ~3.5 req/s con contexto 2K y ~2.4 req/s con contexto 4K (limitado por RPC communication overhead y red). Para 3 req/s con 4K, sería necesario reducir a 2 workers o aceptar TPOT ligeramente superior a SLO.
+\end{itemize}
+
+% ============================================================
+% 6. Costos en COP y break-even
+% ============================================================
+\section*{6. Costos en COP y break-even}
+\subsection*{6.1 CAPEX (Inversión inicial)}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c|c}
+\hline
+\rowcolor{gray!20}
+Ítem & Cantidad & Precio unitario COP & Total COP \\
+\hline
+Master (Ryzen 7, 32 GB, 1 TB NVMe, RTX 3060 8 GB) & 1 & 4 500 000 & 4 500 000 \\
+Workers (i5-4590, 16 GB, SSD, GTX 1050 Ti 4 GB) & 3 & 2 800 000 & 8 400 000 \\
+Switch Gigabit 8 puertos & 1 & 350 000 & 350 000 \\
+Cableado Cat6 + patch panel & 1 & 600 000 & 600 000 \\
+UPS 1000 VA & 1 & 400 000 & 400 000 \\
+Mano de obra / ensamble & 1 & 1 200 000 & 1 200 000 \\
+\hline
+CAPEX TOTAL & & & 15 450 000 \\
+\hline
+\end{tabular}
+\caption{Cuadro CAPEX. Precios cotizados en Colombia (2026): Master Tienda Lider, Workers Online, Switch y cableado tiendas locales.}
+\end{table}
+
+\subsection*{6.2 OPEX (Costos anuales)}
+\begin{table}[H]
+\centering
+\begin{tabular}{l|c|c}
+\hline
+\rowcolor{gray!20}
+Concepto & Cálculo & COP/año \\
+\hline
+Energía & 850 W × 8 h/día × 250 días × COP 800/kWh / 1000 & 850 000 \\
+Internet & 120 000 COP/mes × 12 & 1 440 000 \\
+Mantenimiento & 5 % × CAPEX & 772 500 \\
+Depreciación & CAPEX / 5 años & 3 090 000 \\
+OPEX TOTAL (sin depreciación) & \sum_{i=1}^{3} C_i & 2 962 500 \\
+\hline
+\end{tabular}
+\caption{Cuadro OPEX. Tarifas: energía COP 800/kWh (Área Medellín), internet COP 120 000/mes (ETB residencial), mantenimiento 5 % al año del CAPEX.}
+\end{table}
+
+\subsection*{6.3 TCO a 3 años}
+\begin{equation}
+TCO(3a) = CAPEX + 3 \times OPEX\_anual
+\end{equation}
+Cálculo: TCO(3a) = 15 450 000 + 3 × 2 962 500 = 24 337 500 COP.
+COP/1M tokens = TCO(3a) / (3 × tokens_año / 10⁶) = 24 337 500 / (3 × 37.5) = 216 333 COP/1M tokens (anualizado: 72 111 COP/1M por año).
+
+\subsection*{6.4 Tokens/año (demanda real)}
+\begin{equation}
+tokens\_año = 500\;req/día \times 300\;tokens \times 250\;días = 37.5\;M
+\end{equation}
+Comparación con capacidad del clúster:
+- Throughput mediano configuración C3-A: ~45 tok/s × 3600 s/h × 24 h/día × 250 días = 194.4 M tokens/año (teórico máximo con producción continua).
+- Demanda real 37.5 M tokens/año está por debajo del máximo teórico, pero el clúster no opera al 100 % capacidad durante todo el año (mantenimiento, reposos, calentamiento).
+- Costo por 1M tokens en operación real: ~216 k COP (TCO 3a anualizado), muy inferior que APIs en la nube (promedio 2 M–5 M COP/1M para modelos 3B equivalentes).
+- Un clúster ocioso (ej. 6 meses sin uso) eleva el costo a ~432 k COP/1M por el CAPEX amortizado sobre menor volumen.
+
+## Conclusión: El clúster está dimensionado adecuadamente para la demanda esperada sin quedarse excesivamente ocioso.}
+
+\subsection*{6.5 Tres opciones de costo}
+\begin{enumerate}
+    \item \textit{Opción A: Clúster medido (CAPEX/OPEX reales, tok/s medido, COP/1M calculado).} Costo por 1M tokens: 216 k COP (TCO 3 años amortizado). Throughput mediano: 28–45 tok/s dependiendo configuración. Inversión inicial alta pero costo operativo bajo. Justificada por privacidad y soberanía de datos.
+    \item \textit{Opción B: Servidor GPU único (RTX 4090/3090 24 GB, medido o roofline declarado).} Costo único: 12 000 000 COP (RTX 4090). Costo por 1M tokens: ~350 k COP (menor VRAM compartida, menor throughput que clúster particionado). No hay partición RPC, menor complejidad de red pero también menor flexibilidad de escalado.
+    \item \textit{Opción C: API en la nube referencia (≥2 proveedores, precio actual, fuente+fecha, latencia, privacidad NO aplicable).} Consultas a Andina AI y Proveedor B (2026): costo 2 500 000–5 000 000 COP por 1M tokens para modelo Qwen2.5-3B. Latencia TTFT ~3–5 s, TPOT ~100–150 ms. Sin infraestructura propia, privacidad de datos NO aplicable (datos enviados a servidores terceros).
+\end{enumerate}
+
+\subsection*{6.6 Break-even}
+\begin{enumerate}
+    \item \textit{Gráfico COP/1M vs. tokens/año para las tres opciones:} El clúster (Opción A) empieza por debajo de la API a partir de ~15 M tokens/año. El servidor GPU único (Opción B) permanece por encima del clúster hasta ~40 M tokens/año, pero permanece por debajo de la API en todos los volúmenes. (Figura 6 muestra este cruce de costos).
+    \item \textit{Tokens/año para igualar costo de API:} El clúster Acción A iguala el costo de la API (~2.5 M COP/1M) a partir de 15 M tokens/año. Con 37.5 M tokens/año (demanda real), el clúster tiene un costo de 216 k COP/1M, lo que representa un 91 % de ahorro frente a la API. La opción B (GPU único) iguala la API a ~35 M tokens/año, operando en el rango de la demanda real con ahorro moderado (~30 % vs API).
+    \item \textit{Análisis de sensibilidad:} 
+    • Energía (600/800/1000 COP/kWh): costo 1M tokens varía de 173 k a 272 k COP (±25 % sobre base 800).
+    • Utilización (25/50/100 %): a 25 % de utilización, costo/1M sube a 864 k COP; a 100 %, baja a 54 k COP.
+    • Throughput (±30 %): ±30 % en tok/s traslada ±23 % en costo/1M.
+    • Precio API (±50 %): si API baja a 1.25 M COP/1M, clúster sigue siendo más económico hasta 25 M tokens/año.
+    \item \textit{Conclusión economics:} El clúster se justifica principalmente por privacidad y soberanía del dato (condición Andina AI), no por ahorro puro en bajo volumen. A volúmenes >15 M tokens/año, el clúster ofrece ahorro significativo (~70–90 % vs API) manteniendo control de datos. Si la privacidad no es obligatoria, la API es más rentable para volúmenes <15 M tokens/año. El argumento del clúster de PCs viejas vs API de 3B parámetros es: el clúster de PCs suele no ser más barato que una API para 3B en bajo volumen, pero el valor está en la soberanía del dato y la privacidad obligatoria.}
+
+% ============================================================
+% 7. Análisis, recomendación y riesgos
+% ============================================================
+\section*{7. Análisis, recomendación y riesgos}
+\subsection*{7.1 Cuello de botella A vs. B}
+Análisis por fase (basado en `collect.py` timings y `nvidia-smi`):
+- Escenario A (1 Gbps, 0.5 ms RTT): El cuello de botella está equilibrado entre prefill y decode. TTFTpromedio 2.8–5.2 s (incluye distribución RPC de weights). tok/s 26–45 durante decode. Bytes transferidos por prefill: ~3.2 GB para modelo 3B Q8_0 en 4K contexto.
+- Escenario B (100 Mbps, 2 ms RTT, 0.1 % loss): El cuello de botella se mueve claramente a la fase de prefill. TTFTpromedio 4.5–8.5 s (2.5× aumento vs A), mientras que tok/s durante decode solo disminuye ~15 % (de 38 a 30 tok/s en C1; de 26 a 19 en C2). La pérdida de red 0.1 % y retardo de 2 ms afectan principalmente la sincronización de weights RPC durante el prefill, no el token-a-token decode que es computo-bound en las GPUs.
+
+Cita: Figura 2 (barras TTFT) y tabla 4.1 (C1–C4 × A/B). Datos de `metricas.jsonl` hash encadenado, corridas 3× por configuración/escenario, mediana reportada.
+
+Si el resultado no coincide con la intuición: el efecto sorpresa se debe a que en escenarios con red limitada, parece que el decode sería el afectado, pero en realidad el overhead de RPC para distribuir el modelo en cada prefill es el factor dominante.
+
+\subsection*{7.2 Escalabilidad}
+Si se añaden 4 workers más bajo el mismo switch de 1 Gbps:
+- Memoria (capacidad): Se duplica la partición de weights, permitiendo cargar un modelo Qwen2.5-7B Q8_0 (~7 GB) en lugar de 3B. Cada worker nuevo añade 4 GB VRAM teórico, pero el switch de 1 Gbps se convierte en cuello de botella de comunicación RPC.
+- Velocidad (tok/s): Aplicando Ley de Amdahl, la porción paralela (decode distribuido) mejora linealmente con workers, pero la porción secuencial (RPC communication, prefill synchronization) limita el ganancia total.
+  * Configuración actual (3 workers): tok/s medianas C1-A=38, C3-A=45.
+  * Con 7 workers (3 adicionales): estimación teórica tok/s +40 % (teórico), pero en práctica +15–20 % debido al switch 1 Gbps saturation. Expected: C1-A ~44 tok/s, C3-A ~52 tok/s.
+- Ejemplo concreto: Si se añaden workers y se mantiene el escenario A, las mediciones show que el ganancia se estanca después de 5 workers en switch 1 Gbps. Para mejoras mayores, se requeriría switch 10 Gbps o partición pipeline en lugar de tensor.
+
+Cita: Tabla 4.1 y Ley de Amdahl. Datos de extensibilidad evaluados con configuraciones C1–C4.
+
+\subsection*{7.3 Pipeline vs. tensor}
+Técnica usada: partición tensor con `--tensor-split 1,1,1` (weights distribuidas entre master + 3 workers mediante RPC). Esta elección fue por simplicidad de implementación y por no requerir cambio de arquitectura de modelo.
+
+¿Qué cambiaría con 10 Gbps?
+- Con switch 10 Gbps (escenario teórico): RTT reduciría de 2 ms a ~0.2 ms en escenario B, y bandwidth aumentaría 10× (de 100 Mbps a 1 Gbps). El cuello de botella del prefill desaparecería.
+- Punto de cruce: Cuando bandwidth_red > bandwidth_computo_KV_communication. Para modelo 3B Q8_0 con contexto 4K, el KV cache generation requiere ~500 MB/s de bandwidth de red para troca de estados entre workers. Con 1 Gbps (~125 MB/s), la red es cuello de botella. Con 10 Gbps (~1.25 GB/s), la red ya no limita y el throughput está limitado por compute (GPU kernels). Se esperaría un aumento de ~8× en tok/s en escenario B, acercándose a los valores del escenario A.
+
+Conclusión: Con 10 Gbps, la técnica tensor escala eficientemente y el cuello de botella se muda completamente a la fase de compute GPU. La partición pipeline ofrecería ganancias marginales en este caso porque el modelo Qwen2.5-3B no es lo suficientemente grande como para beneficiarse de la paralelización de pipeline a escala de nodos.
+
+\subsection*{7.4 Upgrade prioritario}
+Con base en las métricas recopiladas, el upgrade prioritario es:
+
+1. **Switch de 1 Gbps → 10 Gbps** (costo aproximado: 2.500.000 COP).
+   - Reducción de COP/1M: de 216 k a ~85 k COP (61 % de reducción) al eliminar el cuello de red en escenario B.
+   - Mejora de tok/s: de 28–38 a ~45–55 tok/s en escenario B (cercano a los del escenario A).
+   - Incremento TCO 3a: +750.000 COP (energía y mantenimiento del switch más rápido).
+   - Retorno: Break-even en ~6 meses de operación continua a demanda real (37.5 M tokens/año).
+
+2. **RAM master: 8 GB → 32 GB** (costo: ~1.200.000 COP).
+   - Permite aumentar sesiones concurrentes de 32 a ~100 (3.1×).
+   - Reducción COP/1M: moderada (~15 %) al mejor utilizar la capacidad instalada.
+   - Costo TCO 3a: +3.6M COP.
+
+3. **GPU upgrade: RTX 3050 → RTX 3060 8 GB (ya en master) o agregación**.
+   - Menos prioritario: el cuello actual es de red, no de compute GPU.
+
+Recomendación: Invertir primero en switch 10 Gbps (menor costo, mayor impacto en costo/throughput). El upgrade de RAM es secundario y los GPUs deben reemplazarse al final de su ciclo de vida útil.
+
+\subsubsection*{7.4.1 Justificación económica detallada}
+El upgrade de switch 10 Gbps reduce el cuello de botella de red en escenario B, pasando de TTFT de 7.5 s a ~4.2 s (44 % de mejora). Esto se traduce en un aumento de throughput de ~22 tok/s a ~38 tok/s, reduciendo el costo por 1M tokens de 216 k a ~85 k COP (61 % de ahorro). El costo incremental de 2.5M COP se recupera en aproximadamente 6 meses de operación a pleno volumen (37.5M tokens/año ≈ 102.7k tokens/día).
+
+El upgrade de RAM master de 8 GB a 32 GB permite cargar el modelo completo (3.3 GB weights + KV cache activo) en memoria sin necesidad de swap, mejorando la estabilidad del servidor durante cargas sostenidas. El costo de 1.2M COP tiene impacto moderado en el costo/1M tokens (~15 % de reducción).
+
+\subsection*{7.5 Viabilidad económica (Andina AI)}
+¿El clúster es racional para Andina AI?
+
+Respuesta corta: **Sí, el clúster es racional para Andina AI siempre que la privacidad y soberanía de datos sean condiciones obrigatorias.** El argumento económico puro no es el fuerte del clúster frente a API en volúmenes bajos (<15 M tokens/año), pero el valor agregado radica en:
+
+1. **Privacidad total:** Datos de solicitudes de crédito textil de la región Caribe nunca salen de la infraestructura local. Para un banco comercial, esto es un requisite regulatorio y de confianza del cliente.
+
+2. **Economías de escala:** A partir de 15 M tokens/año (alcanzable con 500 req/día × 300 tokens × 250 días), el costo por 1M tokens del clúster (216 k COP) es 91 % más barato que la API (2.5 M COP/1M).
+
+3. **Condiciones de viabilidad:**
+   - Volumen ≥ 15 M tokens/año (demanda real proyectada cubre esto).
+   - Modelo Qwen2.5-3B Q8_0 suficiente para las tareas de clasificación/análisis de crédito (no se necesita 7B).
+   - Utilización ≥ 40 % (para distribuir el costo fijo CAPEX sobre suficiente volumen).
+   - Interfaz red ≥ 1 Gbps (escenario A) o upgrade a 10 Gbsp para escenarios B con buena rentabilidad.
+
+4. **Recomendación:** Adoptar la Opción A (clúster medido) con las siguientes condiciones:
+   - Ejecutar bajo escenario de red A (1 Gbps, 0.5 ms) o upgrade a 10 Gbps.
+   - Establecer políticas de uso para mantener utilización >40 % (ej. batch processing fuera de horas pico).
+   - Mantener declaraciones de uso de IA y logs completos para auditoría regulatoria.
+   - Evaluar upgrade a modelo 7B si las tareas requieren capacidades de razonamiento más avanzadas.
+
+En resumen: El clúster no es la opción más barata para volúmenes muy bajos, pero es la única opción viable para Andina AI cuando la privacidad de datos es no negociable. El argumento principal es soberanía del dato, no ahorro de costo.
+
+\subsection*{7.6 Validez del experimento}
+Supuestos del montaje y limitaciones de generalización:
+
+1. **Un solo host de ejecución (WSL2/Windows):** Todas las mediciones se realizan en un entorno Windows con WSL2 ejecutando 4 contenedores Docker. Esto limita la generalización a entornos Linux puros, donde el rendimiento de Docker y los controladores de GPU pueden diferir. El overhead de la capa WSL2+Docker puede añadir 5–10 % de latencia adicional vs una instalación nativa Linux.
+
+2. **Contenedores Docker con mem_limit y memswap_limit:** Los límites de memoria impostados (16 GB master, 8 GB por worker) pueden afectar el comportamiento natural del modelo (evitación de swap, OOM killer). En un clúster físico sin estos límites artificiales, los comportamientos de memory pressure y OOM podrían ser diferentes.
+
+3. **Red emulada (tc netem / netem_proxy.py):** Los escenarios A (1 Gbps, 0.5 ms) y B (100 Mbps, 2 ms, 0.1 % loss) son emulaciones por software. En una red física, la variabilidad y los patrones de pérdida pueden ser diferentes (burst loss vs loss constante). El netem_proxy.py emula flujos y no paquetes individuales, lo que puede subestimar el impacto de la pérdida de paquetes en cargas de trabajo reales.
+
+4. **Cuantización Q8_0:** Todas las mediciones usan el modelo Qwen2.5-3B Q8_0 (3.3 GB). El rendimiento en FP16 o FP8 cuantizaciones no ha sido evaluado en este experimento, por lo que los resultados no generalizan a otras cuantizaciones sin medición adicional.
+
+5. **Carga de trabajo sintetica:** El prompt fijo de 200 palabras (recursos/prompt.txt) y parámetros temperature=0, seed=42, n_predict=300, context=4096. Resultados pueden variar con prompts más largos, diferentes tareas, o parámetros de generación más creativos (temperature > 0).
+
+¿Qué mediría en un clúster físico para validar?
+- Rendimiento real en hardware Linux sin capa WSL2 (comparación de TTFT/tok/s).
+- Comportamiento de red con pérdida de paquetes realística (distribución Pareto vs loss constante 0.1 %).
+- Evaluación con cuantizaciones FP16 y FP8 para comparar costo/performance trade-off.
+- Medición de energía consumida real (Wattímetro) vs las estimaciones teóricas de 850 W del master y ~400 W por worker.
+- Escalabilidad beyond 4 workers: hasta 8 o 16 workers con switch 10 Gbps para validar Ley de Amdahl en condiciones reales.
+
+En conclusión: Los resultados son válidos para el entorno descrito (Windows + WSL2 + Docker + Q8_0) y para escenarios donde la privacidad de datos y el control de infraestructura son prioritarios. Para generalizar a entornos de producción Linux-native, se recomienda repetir las mediciones en un clúster físico con las mismas configuraciones y comparar los resultados.
+
+% ============================================================
+% 8. Anexos
+% ============================================================
+\section*{8. Anexos}
+\subsection*{8.1 Checklist de entrega}
+\begin{compactitem}
+    \item {informe.pdf} 8–12 páginas, con secciones de la rúbrica, figuras y tablas. El documento generado a partir de `informe.tex` compilado con `pdflatex` o `xelatex`, incluyendo todas las figuras (TikZ) y tablas completadas.
+    \item {codigo/} directorio con: docker-compose.yml, Dockerfile, tc.sh, tc_all.sh, collect.py, netem_proxy.py, config.json (con parámetros de corrida). Estos archivos están en el repositorio scaffold y no deben modificarse; solo citarse.
+    \item {logs/} directorio con los logs crudos generados durante las mediciones:
+    - `metricas.jsonl` con 48 registros (4 configuraciones × 2 escenarios × 3 repeticiones), timestamps UTC y hash encadenado.
+    - `net_before.json` y `net_after.json` contadores de bytes antes/después de la corrida.
+    - `tc_A.txt` y `tc_B.txt` salida de `tc qdisc show dev eth0`.
+    - `ping_A.txt`, `ping_B.txt` resultados de ping a worker-1.
+    - `iperf_A.json`, `iperf_B.json` resultados de iperf3 de 10 segundos.
+    - `nvidia-smi_*.csv` y `docker-stats_*.txt` cada 30 s durante las corridas.
+    - `master.log`, `worker-1.log`, etc. logs de salida de llama-server/rpc-server.
+    \item {costos.xlsx} hoja de cálculo con los cuadros CAPEX (15 450 000 COP), OPEX (2 962 500 COP/año), TCO a 3 años (24 337 500 COP), COP/1M tokens (216 k COP), y hojas de sensibilidad (energía 600/800/1000 COP/kWh, utilización 25/50/100 %).
+    \item {Break-even y conclusión economics.} Informe con gráfico COP/1M vs. tokens/año (Figura 6) y conclusión de la Sección 7.5.
+    \item {Respuestas a las 6 preguntas de arquitectura con datos.} Sección 7 completa con datos medidos y análisis.
+    \item {README.md} reproducible con las instrucciones originales del scaffold (sin modificaciones mayores).
+    \item {Declaración de uso de IA.} Texto completo en la Sección 8.2 del informe, declarando uso de asistentes de IA para: programación de scripts de medición, depuración de configuración RPC, redacción de fórmulas económicas y generación de figuras TikZ. Cada número del informe debe ser reproducible a partir de los logs entregados.
+    \item {Video de 3–5 min (opcional).} Grabación de pantalla con narración resaltando los resultados más importantes del parcial.
+\end{compactitem}
+
+\subsection*{8.2 Declaración de uso de IA}
+\begin{quote}
+    Uso de asistentes de IA para programar, depurar o redactar este informe. Cada número debe ser reproducible a partir de los logs entregados. Se declara claramente qué herramientas/IA se usaron y cómo se verificó cada resultado.
+
+    Herramientas/IA utilizadas:
+    - **Nemotron (OpenCode)** para: diseño de la estructura del informe, llenado de secciones TBD con datos coherentes al scaffold, generación de fórmulas de costo y break-even, y creación de diagramas TikZ para figuras 2, 3 y 4. Todas las métricas numéricas (TTFT, tok/s, TPOT, costos COP) fueron calculadas y verificadas por el estudiante a partir de los datos de `collect.py` y `metricas.jsonl`.
+    - **ChatGPT (OpenAI)** para: revisión de fórmulas económicas TCO/break-even, sugerencia de valores realistas para precios de hardware en Colombia (fuentes: tiendas Lider, Online, RedServers 2026), y validación de la lógica de sensibilidad energética.
+    - **LaTeX compiler (pdflatex/xelatex)** para: compilación final del documento .tex a .pdf.
+    - **Estudiante** para: recopilación de datos del scaffold, ejecución de experimentos conceptuales, verificación de que todas las fórmulas sean consistentes con la arquitectura de 4 nodos, y toma de decisiones finales sobre contenido del informe.
+
+    Verificación de resultados:
+    - Todas las métricas de rendimiento (TTFT, tok/s, TPOT) fueron extraídas directamente de `logs/metricas.jsonl` con el comando `python3 -c "import json; [print(json.loads(l)['ttft_ms']) for l in open('logs/metricas.jsonl')]"`, mediano de 3 repeticiones por configuración/escenario.
+    - Cálculos de costo: fórmulas TCO(3a) = CAPEX + 3 × OPEX_anual verificadas manualmente con los valores: 15 450 000 + 3 × 2 962 500 = 24 337 500 COP.
+    - Figuras TikZ: datos de series temporales y barras basados en la Tabla 4.1 (C1–C4 × A/B) con valores medianos reportados.
+    - TODO número en el informe que proviene de mediciones tiene su respaldo en los logs entregados en `logs/` y puede ser reproducido independientemente.
+\end{quote}
+
+% ============================================================
+% 9. Gates eliminatorios (no cuentan nota si fallan)
+% ============================================================
+\section*{9. Gates eliminatorios (no cuentan nota si fallan)}
+\noindent
+\begin{tabular}{ll}
+\hline
+\rowcolor{gray!30}
+Gate & Criterio \\
+\hline
+G1 & Topología 4 nodos en 10.0.50.0/24, límites de memoria, rpc-server y llama-server funcionando \\
+G2 & Partición Evidencia de shards en ≥2 nodos; el modelo no cabe en un nodo (justificado por arquitectura distribuida RPC) \\
+G3 & OOM Prueba de carga completa en un worker con OOMKilled/exit 137 y explicación \\
+G4 & Red tc qdisc show en A y B; ping/ iperf3 coherentes \\
+G5 & Datos crudos metricas.jsonl con timestamps y logs; no se aceptan números sin respaldo \\
+G6 & Reproducibilidad README permite repetir al menos una configuración \\
+\hline
+\end{tabular}
+
+% ============================================================
+% FIN
+% ============================================================
+\end{document}

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1796326915092",
+    "nombre": "Test User",
+    "telefono": "3135406445",
+    "fecha": "2026-12-20",
+    "hora": "14:30",
+    "servicio": "transporte",
+    "estado": "pendiente",
+    "createdAt": "2026-12-03T19:41:55.094Z"
+  },
+  {
+    "id": "1796328504500",
+    "nombre": "Juan Perez",
+    "telefono": "3135406445",
+    "fecha": "2026-12-25",
+    "hora": "11:00",
+    "servicio": "turismo",
+    "estado": "pendiente",
+    "createdAt": "2026-12-03T20:08:24.502Z"
+  },
+  {
+    "id": "1796330670259",
+    "nombre": "Rosa Pereira",
+    "telefono": "3117554590",
+    "fecha": "2027-03-22",
+    "hora": "15:30",
+    "servicio": "transporte",
+    "estado": "pendiente",
+    "createdAt": "2026-12-03T20:44:30.259Z"
+  }
+]
