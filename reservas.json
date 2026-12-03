@@ -1,0 +1,12 @@
+[
+  {
+    "id": "1",
+    "nombre": "Maria Lopez",
+    "telefono": "3135406445",
+    "fecha": "2026-12-20",
+    "hora": "14:30",
+    "servicio": "transporte",
+    "estado": "pendiente",
+    "createdAt": "2026-12-03T19:00:00"
+  }
+]
